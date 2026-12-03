@@ -22,7 +22,7 @@
 
 [[RNS Spain Quixote]]
   type = TCPClientInterface
-  enabled = yes
+  enabled = no  # unreachable 2026-12-03; RNS retries a down node every 10 s (DNS A+AAAA), so keep it off until it is back
   target_host = reticulum.quixote.network
   target_port = 4242
 
