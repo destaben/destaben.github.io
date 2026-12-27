@@ -17,6 +17,7 @@ from typing import Any
 from prometheus_client import CollectorRegistry, Counter, Gauge
 
 from .config import Settings
+from .reconnect_backoff import install_reconnect_backoff
 from .stamp_costs import StampCostSaver
 from .telegram import TelegramNotifier
 
@@ -93,7 +94,9 @@ class RelayBridge:
 
         import LXMF
         import RNS
+        from RNS.Interfaces.TCPInterface import TCPClientInterface
 
+        install_reconnect_backoff(TCPClientInterface)
         self._reticulum = RNS.Reticulum(
             configdir=str(self.settings.reticulum_config_dir) if self.settings.reticulum_config_dir else None,
         )

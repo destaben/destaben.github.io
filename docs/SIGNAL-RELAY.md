@@ -215,6 +215,7 @@ These changes reach existing deployments when they run this relay version. This 
 - The entity list read shares the 1 MiB response cap. On a very large Home Assistant installation the list can be too large, and channels are then omitted while the counts still show `available`. See [docs/MESHTASTIC-INVENTORY.md](MESHTASTIC-INVENTORY.md) step 8 for the workarounds.
 - The 3D printer laboratory adds `GET /v1/lab/printer`, `GET /v1/lab/printer/thumbnail`, and `GET /v1/lab/printer/model/{modelId}`. They are disabled by default (`SIGNAL_RELAY_PRINTER_ENABLED=false`), so an existing deployment is unchanged until it enables them with the edge's `8082` listener and allowlist entries in place. Filenames stay private unless `SIGNAL_RELAY_PRINTER_SHOW_FILENAME=true`.
 - LXMF outbound stamp costs are saved to disk at most once every 15 minutes, instead of after every announce. After a stop, the file can miss the last interval; later announces restore it.
+- An unreachable Reticulum TCP node is retried after 5, 10, 20 seconds and so on, up to once an hour, instead of every 5 seconds for ever. A node that was down for a long time can take up to an hour to show as `up` again; restarting the relay retries it at once.
 
 ## Deployment
 
