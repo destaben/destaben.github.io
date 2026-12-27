@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -48,14 +49,20 @@ def lookups(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     return times
 
 
-def _client(port: int, *, max_wait: float, stable: float = 60):
-    """A real RNS TCP client with the backoff, on its own subclass so other tests keep the original."""
+def _client_class(*, max_wait: float, isolated: float = 60, stable: float = 60):
+    """The real RNS TCP client with the backoff, as a subclass so other tests keep the original."""
 
     class Client(TCPInterface.TCPClientInterface):
         pass
 
-    install_reconnect_backoff(Client, max_wait_seconds=max_wait, stable_seconds=stable)
-    return Client(
+    install_reconnect_backoff(
+        Client, max_wait_seconds=max_wait, isolated_max_wait_seconds=isolated, stable_seconds=stable
+    )
+    return Client
+
+
+def _connect(client_class, port: int):
+    return client_class(
         None,
         {
             "name": "node",
@@ -65,6 +72,10 @@ def _client(port: int, *, max_wait: float, stable: float = 60):
             "kiss_framing": "yes",
         },
     )
+
+
+def _client(port: int, **limits: float):
+    return _connect(_client_class(**limits), port)
 
 
 def _closed_port() -> int:
@@ -122,6 +133,7 @@ def test_a_short_cut_after_a_stable_connection_is_retried_at_the_first_wait(look
     assert _wait_for(lambda: len(lookups) >= 5)
 
     with socket.create_server(("127.0.0.1", port)) as server:
+        server.settimeout(10)
         node, _ = server.accept()
         assert _wait_for(lambda: client.online)
         time.sleep(0.5)
@@ -151,6 +163,31 @@ def test_a_node_that_accepts_and_drops_connections_is_also_retried_less(lookups)
             assert gap >= expected * 0.95
         _stop(client)
         stop.set()
+
+
+def test_waits_stay_short_while_no_node_is_connected(lookups) -> None:
+    client = _client(_closed_port(), max_wait=10, isolated=0.2)
+    assert _wait_for(lambda: len(lookups) >= 8)
+    _stop(client)
+    # Without the shorter limit the seventh wait would be 3.2 s.
+    assert max(_gaps(lookups)[:7]) < 1
+
+
+def test_one_dead_node_passes_the_short_limit_while_another_is_connected(lookups) -> None:
+    client_class = _client_class(max_wait=10, isolated=0.1)
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        server.settimeout(10)
+        healthy = _connect(client_class, server.getsockname()[1])
+        node, _ = server.accept()
+        assert healthy.online
+        lookups.clear()
+        dead = _connect(client_class, _closed_port())
+        assert _wait_for(lambda: len(lookups) >= 6)
+        for gap, expected in zip(_gaps(lookups), [0.05, 0.1, 0.2, 0.4, 0.8]):
+            assert gap >= expected * 0.95
+        _stop(dead)
+        _stop(healthy)
+        node.close()
 
 
 def test_installing_twice_does_not_add_the_wait_twice(lookups) -> None:
@@ -202,7 +239,11 @@ def test_the_running_relay_backs_off_from_an_unreachable_node(tmp_path: Path) ->
         f"target_host = node.example\ntarget_port = {_closed_port()}\n"
     )
     result = subprocess.run(
-        [sys.executable, "-c", RELAY_SCRIPT, str(tmp_path)], capture_output=True, text=True, timeout=60
+        [sys.executable, "-c", RELAY_SCRIPT, str(tmp_path)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env={name: value for name, value in os.environ.items() if not name.startswith("SIGNAL_RELAY_")},
     )
     line = next((line for line in result.stdout.splitlines() if line.startswith("LOOKUPS ")), None)
     assert line is not None, result.stdout + result.stderr
