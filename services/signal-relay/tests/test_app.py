@@ -4,6 +4,7 @@ import json
 import logging
 import pytest
 import RNS
+import time
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 
@@ -752,7 +753,16 @@ def test_initialises_the_official_reticulum_runtime(tmp_path):
     assert "destinationHash" not in session
     assert bridge.inbox_notices() == []
     assert "identity" not in session
+    # Stamp costs learned from announces reach the disk when the bridge stops, not on every announce.
+    cost_file = tmp_path / "data" / "lxmf" / "lxmf" / "outbound_stamp_costs"
+    peer = b"\x11" * 16
+    bridge._router.update_stamp_cost(peer, 8)
+    deadline = time.monotonic() + 5
+    while not bridge._stamp_cost_saver.pending and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert not cost_file.exists()
     bridge.stop()
+    assert peer in cost_file.read_bytes()
 
 
 def test_received_source_hash_confirms_matching_lab_session(tmp_path):

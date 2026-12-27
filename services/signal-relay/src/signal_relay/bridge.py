@@ -17,6 +17,7 @@ from typing import Any
 from prometheus_client import CollectorRegistry, Counter, Gauge
 
 from .config import Settings
+from .stamp_costs import StampCostSaver
 from .telegram import TelegramNotifier
 
 LAB_SESSION_FIELD = "signal_relay_session"
@@ -47,6 +48,7 @@ class RelayBridge:
         self._requests: defaultdict[str, deque[float]] = defaultdict(deque)
         self._reticulum: Any | None = None
         self._router: Any | None = None
+        self._stamp_cost_saver: StampCostSaver | None = None
         self._delivery_destination: Any | None = None
         self.public_address: str | None = None
         self.inbox: list[dict[str, str]] = []
@@ -100,6 +102,7 @@ class RelayBridge:
         if not identity_path.exists():
             identity.to_file(str(identity_path))
         self._router = LXMF.LXMRouter(identity=identity, storagepath=str(self.settings.storage_dir / "lxmf"))
+        self._stamp_cost_saver = StampCostSaver(self._router)
         self._delivery_destination = self._router.register_delivery_identity(identity, display_name="David Estaben")
         self._router.register_delivery_callback(self._on_lxmf_delivery)
         self._delivery_destination.announce()
@@ -114,6 +117,8 @@ class RelayBridge:
         self._tcp_node_monitor_stop.set()
         if self._tcp_node_monitor:
             self._tcp_node_monitor.join(timeout=1)
+        if self._stamp_cost_saver:
+            self._stamp_cost_saver.close()
         self._clients.clear()
         self._lab_sessions.clear()
 
