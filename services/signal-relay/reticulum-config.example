@@ -10,7 +10,7 @@
 
 [[RNS Arborisis]]
   type = TCPClientInterface
-  enabled = no  # unreachable 2026-12-03; RNS retries a down node every 10 s (DNS A+AAAA), so keep it off until it is back
+  enabled = no  # unreachable 2026-12-03; if enabled while down, the relay retries it less and less, up to once an hour
   target_host = rns.arborisis.com
   target_port = 4242
 
@@ -22,13 +22,13 @@
 
 [[RNS Spain Quixote]]
   type = TCPClientInterface
-  enabled = no  # unreachable 2026-12-03; RNS retries a down node every 10 s (DNS A+AAAA), so keep it off until it is back
+  enabled = no  # unreachable 2026-12-03; if enabled while down, the relay retries it less and less, up to once an hour
   target_host = reticulum.quixote.network
   target_port = 4242
 
 [[RNS Mari-El]]
   type = TCPClientInterface
-  enabled = no  # unreachable 2026-12-03; RNS retries a down node every 10 s (DNS A+AAAA), so keep it off until it is back
+  enabled = no  # unreachable 2026-12-03; if enabled while down, the relay retries it less and less, up to once an hour
   target_host = rns.mari-el.net
   target_port = 4242
 
@@ -52,6 +52,6 @@
 
 [[BSDHell]]
   type = TCPClientInterface
-  enabled = no  # unreachable 2026-12-03; RNS retries a down node every 10 s (DNS A+AAAA), so keep it off until it is back
+  enabled = no  # unreachable 2026-12-03; if enabled while down, the relay retries it less and less, up to once an hour
   target_host = reticulum.bsdhell.com
   target_port = 4242
